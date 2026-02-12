@@ -3,58 +3,43 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>File Share</title>
+  <title>P2P File Share</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <div class="container">
-    <div id="config-section" class="card">
-      <h2>Setup Required</h2>
-      <p>Enter your Firebase configuration to enable file sharing:</p>
-      <textarea id="firebase-config" placeholder='Paste your Firebase config JSON here...'></textarea>
-      <button id="save-config">Save Configuration</button>
-      <details>
-        <summary>How to get Firebase config</summary>
-        <ol>
-          <li>Go to <a href="https://console.firebase.google.com" target="_blank">Firebase Console</a></li>
-          <li>Create a new project (or use existing)</li>
-          <li>Add a web app to your project</li>
-          <li>Enable Storage in the Firebase console</li>
-          <li>Copy the firebaseConfig object and paste above</li>
-        </ol>
-      </details>
+    <div class="card">
+      <h2>Your Share Link</h2>
+      <div class="share-id-container">
+        <input type="text" id="share-id" readonly>
+        <button id="copy-link">Copy Link</button>
+      </div>
+      <p class="hint">Share this link with friends so they can download your files</p>
     </div>
 
-    <div id="app-section" style="display: none;">
+    <div class="card">
+      <h2>Upload Files</h2>
       <div class="upload-area">
-        <input type="file" id="file-input" multiple webkitdirectory directory>
+        <input type="file" id="file-input" multiple>
         <label for="file-input" class="upload-label">
           <div class="upload-icon">📁</div>
-          <div>Click to select files or folder</div>
-          <div class="upload-hint">Supports large files and folders</div>
+          <div>Click to select files</div>
+          <div class="upload-hint">Select files to share with anyone who has your link</div>
         </label>
       </div>
-
-      <div id="upload-progress" style="display: none;">
-        <div class="progress-item">
-          <div class="progress-info">
-            <span id="current-file">Uploading...</span>
-            <span id="progress-percent">0%</span>
-          </div>
-          <div class="progress-bar">
-            <div id="progress-fill"></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="files-section">
-        <div class="section-header">
-          <h2>Shared Files</h2>
-          <button id="refresh-files">↻ Refresh</button>
-        </div>
-        <div id="files-list"></div>
-      </div>
+      <div id="files-list"></div>
     </div>
+
+    <div class="card">
+      <h2>Download from Friend</h2>
+      <div class="connect-area">
+        <input type="text" id="friend-id" placeholder="Paste your friend's share link here">
+        <button id="connect-btn">Connect</button>
+      </div>
+      <div id="remote-files"></div>
+    </div>
+
+    <div id="status" class="status"></div>
   </div>
 
   <script type="module" src="app.js"></script>

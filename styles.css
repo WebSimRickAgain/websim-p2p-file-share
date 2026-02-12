@@ -31,16 +31,26 @@ h2 {
   font-weight: 600;
 }
 
-#firebase-config {
-  width: 100%;
-  min-height: 150px;
+.hint {
+  font-size: 13px;
+  color: #666;
+  margin-top: 8px;
+}
+
+.share-id-container {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+#share-id {
+  flex: 1;
   padding: 12px;
   border: 1px solid #ccc;
   border-radius: 4px;
   font-family: 'Space Mono', monospace;
   font-size: 13px;
-  margin-bottom: 15px;
-  resize: vertical;
+  background: #fff;
 }
 
 button {
@@ -53,6 +63,7 @@ button {
   font-size: 14px;
   font-weight: 500;
   transition: opacity 0.2s;
+  white-space: nowrap;
 }
 
 button:hover {
@@ -63,28 +74,13 @@ button:active {
   opacity: 0.6;
 }
 
-details {
-  margin-top: 20px;
-  padding: 15px;
-  background: #fff;
-  border-radius: 4px;
-}
-
-summary {
-  cursor: pointer;
-  font-weight: 500;
-}
-
-details ol {
-  margin: 15px 0 0 20px;
-}
-
-details li {
-  margin: 8px 0;
+button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .upload-area {
-  margin-bottom: 30px;
+  margin-bottom: 20px;
 }
 
 #file-input {
@@ -95,7 +91,7 @@ details li {
   display: block;
   border: 2px dashed #ccc;
   border-radius: 8px;
-  padding: 60px 20px;
+  padding: 40px 20px;
   text-align: center;
   cursor: pointer;
   transition: all 0.2s;
@@ -117,58 +113,14 @@ details li {
   margin-top: 8px;
 }
 
-#upload-progress {
-  margin-bottom: 30px;
-}
-
-.progress-item {
-  background: #f8f8f8;
-  border-radius: 8px;
-  padding: 20px;
-}
-
-.progress-info {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 10px;
-  font-size: 14px;
-}
-
-.progress-bar {
-  height: 8px;
-  background: #e0e0e0;
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-#progress-fill {
-  height: 100%;
-  background: #000;
-  width: 0%;
-  transition: width 0.3s;
-}
-
-.section-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 20px;
-}
-
-#refresh-files {
-  background: #f0f0f0;
-  color: #000;
-  padding: 8px 16px;
-  font-size: 14px;
-}
-
-#files-list {
+#files-list, #remote-files {
   display: grid;
   gap: 12px;
+  margin-top: 20px;
 }
 
 .file-item {
-  background: #f8f8f8;
+  background: #fff;
   border: 1px solid #e0e0e0;
   border-radius: 6px;
   padding: 16px;
@@ -179,7 +131,7 @@ details li {
 }
 
 .file-item:hover {
-  background: #f0f0f0;
+  background: #fafafa;
 }
 
 .file-info {
@@ -214,14 +166,46 @@ details li {
   background: #000;
 }
 
-.btn-delete {
+.btn-remove {
   background: #dc3545;
 }
 
 .empty-state {
   text-align: center;
-  padding: 60px 20px;
+  padding: 40px 20px;
   color: #999;
+}
+
+.connect-area {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+#friend-id {
+  flex: 1;
+  padding: 12px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 14px;
+}
+
+.status {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  background: #000;
+  color: #fff;
+  padding: 12px 20px;
+  border-radius: 4px;
+  font-size: 13px;
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+
+.status.show {
+  opacity: 1;
 }
 
 @media (max-width: 600px) {
@@ -237,5 +221,15 @@ details li {
   
   .file-actions button {
     flex: 1;
+  }
+
+  .share-id-container,
+  .connect-area {
+    flex-direction: column;
+  }
+
+  .share-id-container button,
+  .connect-area button {
+    width: 100%;
   }
 }

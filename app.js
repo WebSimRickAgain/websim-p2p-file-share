@@ -1,156 +1,233 @@
-import { initializeApp } from 'https://esm.sh/firebase@10.7.1/app';
-import { getStorage, ref, uploadBytesResumable, getDownloadURL, listAll, deleteObject, getMetadata } from 'https://esm.sh/firebase@10.7.1/storage';
+import Peer from 'https://esm.sh/peerjs@1.5.2';
 
-let storage = null;
-let app = null;
+let peer = null;
+let myFiles = new Map();
+let connections = new Map();
 
-// Load saved config
-const savedConfig = localStorage.getItem('firebaseConfig');
-if (savedConfig) {
-  try {
-    const config = JSON.parse(savedConfig);
-    initFirebase(config);
-  } catch (e) {
-    console.error('Invalid saved config');
-  }
-}
-
-document.getElementById('save-config').addEventListener('click', () => {
-  const configText = document.getElementById('firebase-config').value.trim();
-  try {
-    const config = JSON.parse(configText);
-    localStorage.setItem('firebaseConfig', configText);
-    initFirebase(config);
-  } catch (e) {
-    alert('Invalid JSON configuration. Please check your Firebase config.');
-  }
-});
-
-function initFirebase(config) {
-  try {
-    app = initializeApp(config);
-    storage = getStorage(app);
-    document.getElementById('config-section').style.display = 'none';
-    document.getElementById('app-section').style.display = 'block';
-    loadFiles();
-  } catch (e) {
-    alert('Failed to initialize Firebase. Please check your configuration.');
-    console.error(e);
-  }
-}
-
-document.getElementById('file-input').addEventListener('change', async (e) => {
-  const files = Array.from(e.target.files);
-  if (files.length === 0) return;
-
-  document.getElementById('upload-progress').style.display = 'block';
-
-  for (let i = 0; i < files.length; i++) {
-    const file = files[i];
-    await uploadFile(file, i + 1, files.length);
-  }
-
-  document.getElementById('upload-progress').style.display = 'none';
-  e.target.value = '';
-  loadFiles();
-});
-
-async function uploadFile(file, current, total) {
-  const fileName = file.webkitRelativePath || file.name;
-  const storageRef = ref(storage, `uploads/${fileName}`);
+// Initialize peer
+function initPeer() {
+  peer = new Peer();
   
-  document.getElementById('current-file').textContent = `${current}/${total}: ${fileName}`;
-  document.getElementById('progress-percent').textContent = '0%';
-  document.getElementById('progress-fill').style.width = '0%';
+  peer.on('open', (id) => {
+    const shareUrl = `${window.location.origin}${window.location.pathname}?peer=${id}`;
+    document.getElementById('share-id').value = shareUrl;
+    showStatus('Ready to share files');
+  });
 
-  const uploadTask = uploadBytesResumable(storageRef, file);
+  peer.on('connection', (conn) => {
+    setupConnection(conn);
+  });
 
-  return new Promise((resolve, reject) => {
-    uploadTask.on('state_changed',
-      (snapshot) => {
-        const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-        document.getElementById('progress-percent').textContent = Math.round(progress) + '%';
-        document.getElementById('progress-fill').style.width = progress + '%';
-      },
-      (error) => {
-        console.error('Upload error:', error);
-        reject(error);
-      },
-      () => {
-        resolve();
-      }
-    );
+  peer.on('error', (err) => {
+    console.error('Peer error:', err);
+    showStatus('Connection error: ' + err.type);
   });
 }
 
-async function loadFiles() {
-  const listRef = ref(storage, 'uploads/');
-  const filesList = document.getElementById('files-list');
-  
-  filesList.innerHTML = '<div class="empty-state">Loading...</div>';
+function setupConnection(conn) {
+  connections.set(conn.peer, conn);
 
-  try {
-    const res = await listAll(listRef);
-    
-    if (res.items.length === 0) {
-      filesList.innerHTML = '<div class="empty-state">No files uploaded yet</div>';
-      return;
+  conn.on('open', () => {
+    showStatus('Connected to peer');
+  });
+
+  conn.on('data', (data) => {
+    if (data.type === 'request-list') {
+      const fileList = Array.from(myFiles.values()).map(f => ({
+        name: f.name,
+        size: f.size,
+        type: f.type
+      }));
+      conn.send({ type: 'file-list', files: fileList });
+    } else if (data.type === 'request-file') {
+      const file = myFiles.get(data.fileName);
+      if (file) {
+        sendFileInChunks(conn, file);
+      }
     }
+  });
 
-    const filesData = await Promise.all(
-      res.items.map(async (itemRef) => {
-        const metadata = await getMetadata(itemRef);
-        const url = await getDownloadURL(itemRef);
-        return { itemRef, metadata, url };
-      })
-    );
-
-    filesData.sort((a, b) => 
-      new Date(b.metadata.timeCreated) - new Date(a.metadata.timeCreated)
-    );
-
-    filesList.innerHTML = filesData.map(({ itemRef, metadata, url }) => `
-      <div class="file-item">
-        <div class="file-info">
-          <div class="file-name">${itemRef.name}</div>
-          <div class="file-meta">
-            ${formatBytes(metadata.size)} • ${new Date(metadata.timeCreated).toLocaleString()}
-          </div>
-        </div>
-        <div class="file-actions">
-          <button class="btn-download" data-url="${url}" data-name="${itemRef.name}">Download</button>
-          <button class="btn-delete" data-path="${itemRef.fullPath}">Delete</button>
-        </div>
-      </div>
-    `).join('');
-
-    // Add event listeners
-    filesList.querySelectorAll('.btn-download').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const link = document.createElement('a');
-        link.href = btn.dataset.url;
-        link.download = btn.dataset.name;
-        link.click();
-      });
-    });
-
-    filesList.querySelectorAll('.btn-delete').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        if (confirm('Delete this file?')) {
-          const fileRef = ref(storage, btn.dataset.path);
-          await deleteObject(fileRef);
-          loadFiles();
-        }
-      });
-    });
-
-  } catch (error) {
-    console.error('Error loading files:', error);
-    filesList.innerHTML = '<div class="empty-state">Error loading files</div>';
-  }
+  conn.on('close', () => {
+    connections.delete(conn.peer);
+    showStatus('Peer disconnected');
+  });
 }
 
-document.getElementById('refresh-files').addEventListener('click', loadFiles);
+function sendFileInChunks(conn, file) {
+  const chunkSize = 16384; // 16KB chunks
+  let offset = 0;
+
+  const reader = new FileReader();
+  
+  reader.onload = () => {
+    conn.send({
+      type: 'file-chunk',
+      fileName: file.name,
+      chunk: reader.result,
+      offset: offset,
+      total: file.size
+    });
+
+    offset += chunkSize;
+    if (offset < file.size) {
+      readNextChunk();
+    } else {
+      conn.send({
+        type: 'file-complete',
+        fileName: file.name
+      });
+    }
+  };
+
+  function readNextChunk() {
+    const slice = file.slice(offset, offset + chunkSize);
+    reader.readAsArrayBuffer(slice);
+  }
+
+  readNextChunk();
+}
+
+// Copy share link
+document.getElementById('copy-link').addEventListener('click', () => {
+  const input = document.getElementById('share-id');
+  input.select();
+  navigator.clipboard.writeText(input.value);
+  showStatus('Link copied to clipboard!');
+});
+
+// File upload
+document.getElementById('file-input').addEventListener('change', (e) => {
+  const files = Array.from(e.target.files);
+  
+  files.forEach(file => {
+    myFiles.set(file.name, file);
+  });
+
+  updateFileList();
+  e.target.value = '';
+  showStatus(`Added ${files.length} file(s)`);
+});
+
+function updateFileList() {
+  const filesList = document.getElementById('files-list');
+  
+  if (myFiles.size === 0) {
+    filesList.innerHTML = '<div class="empty-state">No files selected</div>';
+    return;
+  }
+
+  filesList.innerHTML = Array.from(myFiles.entries()).map(([name, file]) => `
+    <div class="file-item">
+      <div class="file-info">
+        <div class="file-name">${name}</div>
+        <div class="file-meta">${formatBytes(file.size)}</div>
+      </div>
+      <div class="file-actions">
+        <button class="btn-remove" data-name="${name}">Remove</button>
+      </div>
+    </div>
+  `).join('');
+
+  filesList.querySelectorAll('.btn-remove').forEach(btn => {
+    btn.addEventListener('click', () => {
+      myFiles.delete(btn.dataset.name);
+      updateFileList();
+      showStatus('File removed');
+    });
+  });
+}
+
+// Connect to friend
+document.getElementById('connect-btn').addEventListener('click', () => {
+  const input = document.getElementById('friend-id').value.trim();
+  const urlParams = new URLSearchParams(new URL(input).search);
+  const peerId = urlParams.get('peer');
+
+  if (!peerId) {
+    showStatus('Invalid link');
+    return;
+  }
+
+  const conn = peer.connect(peerId);
+  setupDownloadConnection(conn);
+});
+
+function setupDownloadConnection(conn) {
+  const remoteFiles = new Map();
+  const downloadingFiles = new Map();
+
+  conn.on('open', () => {
+    showStatus('Connected! Requesting file list...');
+    conn.send({ type: 'request-list' });
+  });
+
+  conn.on('data', (data) => {
+    if (data.type === 'file-list') {
+      displayRemoteFiles(data.files, conn);
+    } else if (data.type === 'file-chunk') {
+      handleFileChunk(data, downloadingFiles);
+    } else if (data.type === 'file-complete') {
+      completeFileDownload(data.fileName, downloadingFiles);
+    }
+  });
+}
+
+function displayRemoteFiles(files, conn) {
+  const remoteFilesList = document.getElementById('remote-files');
+
+  if (files.length === 0) {
+    remoteFilesList.innerHTML = '<div class="empty-state">No files available</div>';
+    return;
+  }
+
+  remoteFilesList.innerHTML = files.map(file => `
+    <div class="file-item">
+      <div class="file-info">
+        <div class="file-name">${file.name}</div>
+        <div class="file-meta">${formatBytes(file.size)}</div>
+      </div>
+      <div class="file-actions">
+        <button class="btn-download" data-name="${file.name}">Download</button>
+      </div>
+    </div>
+  `).join('');
+
+  remoteFilesList.querySelectorAll('.btn-download').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const fileName = btn.dataset.name;
+      btn.disabled = true;
+      btn.textContent = 'Downloading...';
+      conn.send({ type: 'request-file', fileName });
+    });
+  });
+
+  showStatus(`Found ${files.length} file(s)`);
+}
+
+function handleFileChunk(data, downloadingFiles) {
+  if (!downloadingFiles.has(data.fileName)) {
+    downloadingFiles.set(data.fileName, []);
+  }
+  
+  downloadingFiles.get(data.fileName).push(data.chunk);
+}
+
+function completeFileDownload(fileName, downloadingFiles) {
+  const chunks = downloadingFiles.get(fileName);
+  if (!chunks) return;
+
+  const blob = new Blob(chunks);
+  const url = URL.createObjectURL(blob);
+  
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  
+  URL.revokeObjectURL(url);
+  downloadingFiles.delete(fileName);
+  showStatus(`Downloaded ${fileName}`);
+}
 
 function formatBytes(bytes) {
   if (bytes === 0) return '0 Bytes';
@@ -159,3 +236,24 @@ function formatBytes(bytes) {
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + sizes[i];
 }
+
+function showStatus(message) {
+  const status = document.getElementById('status');
+  status.textContent = message;
+  status.classList.add('show');
+  setTimeout(() => status.classList.remove('show'), 3000);
+}
+
+// Auto-connect if peer ID in URL
+const urlParams = new URLSearchParams(window.location.search);
+const autoPeer = urlParams.get('peer');
+if (autoPeer) {
+  setTimeout(() => {
+    document.getElementById('friend-id').value = window.location.href;
+    document.getElementById('connect-btn').click();
+  }, 2000);
+}
+
+// Initialize
+initPeer();
+updateFileList();
