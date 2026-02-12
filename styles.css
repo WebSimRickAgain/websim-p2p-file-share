@@ -83,15 +83,22 @@ button:disabled {
   margin-bottom: 20px;
 }
 
-#file-input {
+#file-input,
+#folder-input {
   display: none;
+}
+
+.upload-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
 }
 
 .upload-label {
   display: block;
   border: 2px dashed #ccc;
   border-radius: 8px;
-  padding: 40px 20px;
+  padding: 30px 20px;
   text-align: center;
   cursor: pointer;
   transition: all 0.2s;
@@ -102,9 +109,15 @@ button:disabled {
   background: #fafafa;
 }
 
+@media (max-width: 600px) {
+  .upload-buttons {
+    grid-template-columns: 1fr;
+  }
+}
+
 .upload-icon {
-  font-size: 48px;
-  margin-bottom: 15px;
+  font-size: 40px;
+  margin-bottom: 10px;
 }
 
 .upload-hint {

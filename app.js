@@ -1,4 +1,5 @@
 import Peer from 'https://esm.sh/peerjs@1.5.2';
+import JSZip from 'https://esm.sh/jszip@3.10.1';
 
 let peer = null;
 let myFiles = new Map();
@@ -106,6 +107,35 @@ document.getElementById('file-input').addEventListener('change', (e) => {
   updateFileList();
   e.target.value = '';
   showStatus(`Added ${files.length} file(s)`);
+});
+
+// Folder upload
+document.getElementById('folder-input').addEventListener('change', async (e) => {
+  const files = Array.from(e.target.files);
+  
+  if (files.length === 0) return;
+
+  showStatus('Zipping folder...');
+
+  // Get folder name from the first file's path
+  const folderName = files[0].webkitRelativePath.split('/')[0];
+  
+  const zip = new JSZip();
+  
+  // Add all files to zip maintaining folder structure
+  for (const file of files) {
+    const path = file.webkitRelativePath;
+    zip.file(path, file);
+  }
+
+  // Generate the zip file
+  const zipBlob = await zip.generateAsync({ type: 'blob' });
+  const zipFile = new File([zipBlob], `${folderName}.zip`, { type: 'application/zip' });
+  
+  myFiles.set(zipFile.name, zipFile);
+  updateFileList();
+  e.target.value = '';
+  showStatus(`Added folder "${folderName}" (${files.length} files, ${formatBytes(zipBlob.size)})`);
 });
 
 function updateFileList() {
