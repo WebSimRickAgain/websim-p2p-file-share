@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>File Share</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="container">
+    <div id="config-section" class="card">
+      <h2>Setup Required</h2>
+      <p>Enter your Firebase configuration to enable file sharing:</p>
+      <textarea id="firebase-config" placeholder='Paste your Firebase config JSON here...'></textarea>
+      <button id="save-config">Save Configuration</button>
+      <details>
+        <summary>How to get Firebase config</summary>
+        <ol>
+          <li>Go to <a href="https://console.firebase.google.com" target="_blank">Firebase Console</a></li>
+          <li>Create a new project (or use existing)</li>
+          <li>Add a web app to your project</li>
+          <li>Enable Storage in the Firebase console</li>
+          <li>Copy the firebaseConfig object and paste above</li>
+        </ol>
+      </details>
+    </div>
+
+    <div id="app-section" style="display: none;">
+      <div class="upload-area">
+        <input type="file" id="file-input" multiple webkitdirectory directory>
+        <label for="file-input" class="upload-label">
+          <div class="upload-icon">📁</div>
+          <div>Click to select files or folder</div>
+          <div class="upload-hint">Supports large files and folders</div>
+        </label>
+      </div>
+
+      <div id="upload-progress" style="display: none;">
+        <div class="progress-item">
+          <div class="progress-info">
+            <span id="current-file">Uploading...</span>
+            <span id="progress-percent">0%</span>
+          </div>
+          <div class="progress-bar">
+            <div id="progress-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="files-section">
+        <div class="section-header">
+          <h2>Shared Files</h2>
+          <button id="refresh-files">↻ Refresh</button>
+        </div>
+        <div id="files-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"4c6229722a6346bc8eb5cb0e5eae5d41","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
+</body>
+</html>
